@@ -1,0 +1,4 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://itunes.apple.com"><meta name="referrer" content="no-referrer"></head><body><script>
+/* PICKT 노래 검색 전용 칸. 사진, 폴더에 접근할 수 없게 분리된 상태로 열림. 애플 iTunes 검색 주소만 받음 */
+let n=0;addEventListener('message',e=>{if(e.source!==parent)return;const m=e.data;if(!m||typeof m.u!='string'||!m.u.startsWith('https://itunes.apple.com/'))return;const c='cb'+(++n),s=document.createElement('script'),end=o=>{clearTimeout(t);delete window[c];s.remove();parent.postMessage({pickt:m.id,...o},'*')},t=setTimeout(()=>end({e:'응답 없음'}),12000);window[c]=j=>end({j:JSON.stringify(j)});s.onerror=()=>end({e:'인터넷 연결 확인'});s.referrerPolicy='no-referrer';s.src=m.u+(m.u.includes('?')?'&':'?')+'callback='+c;document.head.append(s)});parent.postMessage({pickt:'ready'},'*');
+</script></body></html>

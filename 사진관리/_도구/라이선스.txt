@@ -1,0 +1,28 @@
+﻿PICKT에 함께 들어 있는 공개 프로그램과 자료
+
+동영상 (video.js): mediabunny, @mediabunny/aac-encoder - MPL-2.0 - https://github.com/Vanilagy/mediabunny
+움짤 (video.js): gifenc - MIT - https://github.com/mattdesl/gifenc
+QR 코드 (_휴대폰/pc.html): qrcode-generator - MIT - https://github.com/kazuhikoarase/qrcode-generator
+움직이는 스티커 (gif.bin): Fluent Emoji Animated, Copyright (c) Microsoft Corporation - MIT - https://github.com/microsoft/fluentui-emoji-animated
+  크기와 장면 수를 줄여 넣음
+
+아이폰 사진 (heic.js): libheif 1.23.7 (libheif-js) - LGPL-3.0 - https://github.com/strukturag/libheif , https://github.com/catdad-experiments/libheif-js
+PDF (pdf.js): PDF.js 3.11.174, Copyright 2023 Mozilla Foundation - Apache-2.0 - https://github.com/mozilla/pdf.js
+TIFF (tiff.js): UTIF.js 4.1.0 - MIT - https://github.com/photopea/UTIF.js , pako - MIT, Zlib - https://github.com/nodeca/pako
+얼굴 찾기 (face.js): Face-API - MIT - https://github.com/vladmandic/face-api
+AI 실행 (cut.js, cut_a.bin): ONNX Runtime Web 1.16.3, Copyright (c) Microsoft Corporation - MIT - https://github.com/microsoft/onnxruntime
+누끼 자동 (cut_b, cut_c.bin): silueta (U-2-Net) - Apache-2.0 - https://github.com/xuebinqin/U-2-Net , https://github.com/danielgatis/rembg
+사진 평가 (taste.bin): NIMA MobileNet (image-quality-assessment, idealo) - Apache-2.0 - https://github.com/idealo/image-quality-assessment
+
+누끼 대상 찾기 (sam_a, sam_b, sam_c.bin): MobileSAM - Apache-2.0 - https://github.com/ChaoningZhang/MobileSAM
+가린 것 지우기 (heal_a, heal_b.bin): MI-GAN, Copyright (c) Picsart AI Research - MIT - https://github.com/Picsart-AI-Research/MI-GAN
+인터넷 스티커 (검색할 때만 받음): Iconify - https://iconify.design. 그림마다 조건이 다름
+  Fluent Emoji, Icons8 Flat Color - MIT / Noto Emoji, Firefox OS Emoji - Apache-2.0 / Twemoji, Streamline 무료 묶음 - CC BY 4.0 / OpenMoji, EmojiOne 1 - CC BY-SA 4.0
+
+글꼴 (fonts.bin): 모두 SIL Open Font License 1.1 - https://openfontlicense.org
+  Pretendard - https://github.com/orioncactus/pretendard
+  Gowun Dodum, Gowun Batang, Nanum Pen Script, Nanum Gothic Coding, Nanum Myeongjo, Black Han Sans, Song Myung, Jua, Gugi, Do Hyeon, Gaegu, East Sea Dokdo, Montserrat, Tilt Neon, Courier Prime, Archivo Black, Playfair Display, Lora, Anton, Caveat, Bodoni Moda, Baloo 2, Limelight, Bebas Neue, League Gothic, Reenie Beanie - https://github.com/google/fonts
+  필요한 글자만 남겨 용량을 줄임
+
+MIT License: 이 소프트웨어의 사본에는 위 저작권 표시와 이 허가 표시가 포함되어야 함. 소프트웨어는 어떤 보증도 없이 있는 그대로 제공됨.
+Apache License 2.0 전문: https://www.apache.org/licenses/LICENSE-2.0 , LGPL-3.0 전문: https://www.gnu.org/licenses/lgpl-3.0.html , MPL-2.0 전문: https://www.mozilla.org/MPL/2.0/
