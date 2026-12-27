@@ -2,7 +2,7 @@
 """PICKT 휴대폰 연결. 같은 와이파이의 휴대폰에서 사진을 보고 고르기.
 사진 원본은 읽기만 함. 휴대폰에서 누른 표시는 _휴대폰 폴더에 적어 두고, PC의 PICKT가 읽어 반영함.
 휴대폰에서 보낸 사진은 _휴대폰/받은사진/앨범이름 폴더에 저장하고, PC의 PICKT가 앨범에 넣음."""
-import shutil, http.server, json, os, re, secrets, socket, struct, sys, threading, time, urllib.parse, io, mimetypes, tempfile, hashlib, webbrowser
+import base64, shutil, http.server, json, os, re, secrets, socket, struct, sys, threading, time, urllib.parse, io, mimetypes, tempfile, hashlib, webbrowser
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 IMG = re.compile(r'\.(jpe?g|png|webp|gif)$', re.I)
@@ -57,6 +57,15 @@ if not isinstance(conf.get('key'), str) or len(conf['key']) < 16:
     conf = {'key': secrets.token_urlsafe(15), 'port': 8765}
     jsave(CONF, conf)
 KEY = conf['key']
+DAY = re.compile(r'^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$')
+
+def rekey():
+    # PICKT에서 [모든 휴대폰 연결 끊기]를 누르면 설정이 비워짐 → 새 열쇠. 예전 QR 코드와 로그인은 모두 무효
+    global KEY, conf
+    c = jload(CONF, None)
+    if isinstance(c, dict) and isinstance(c.get('key'), str) and len(c['key']) >= 16: return
+    if c is None and os.path.exists(CONF) and os.path.getsize(CONF) == 0: return
+    conf = {'key': secrets.token_urlsafe(15), 'port': conf.get('port', 8765)}; jsave(CONF, conf); KEY = conf['key']
 
 def names(album):
     """앨범 안의 폴더 이름 (PICKT와 같은 규칙)"""
@@ -110,9 +119,9 @@ def index(album):
     for x in pics:
         key = album + '/' + x; o = outs[x]; e = ename(o); n = pn.get(key)
         r = (n in P) if n else ((o in P and o not in PV) or e in P)
-        t = dates.get(key) or time.strftime('%Y-%m-%dT%H:%M:%S', time.localtime(os.path.getmtime(os.path.join(p, x))))
+        t = (dates.get(key) if isinstance(dates.get(key), str) and DAY.match(dates[key]) else None) or time.strftime('%Y-%m-%dT%H:%M:%S', time.localtime(os.path.getmtime(os.path.join(p, x))))
         ed = e in E
-        it = {'k': key, 't': t, 's': o in L, 'g': o in H, 'r': bool(r), 'o': 0 if ed else rot.get(key, 0), 'e': ed, 'd': bool(done.get(key))}
+        it = {'k': key, 't': t, 's': o in L, 'g': o in H, 'r': bool(r), 'o': 0 if ed or type(rot.get(key)) is not int or rot[key] not in (90, 180, 270) else rot[key], 'e': ed, 'd': bool(done.get(key))}
         items.append(it); by[key] = os.path.join(p, k['edit'], e) if ed else os.path.join(p, x)
     items.sort(key=lambda i: (i['t'], i['k']))
     vids = []
@@ -180,14 +189,24 @@ def ready():
                 r.append({'n': n, 'f': fs, 't': open(t, encoding='utf-8-sig').read() if os.path.exists(t) else '', 'at': os.path.getmtime(d)})
     return sorted(r, key=lambda x: -x['at'])[:60]
 
+def CSP(s):
+    # 이 화면에 원래 들어 있는 코드만 실행. 사진과 표시는 이 컴퓨터하고만 주고받음
+    j = re.search(r'<script>(.*?)</script>', s, re.S)[1]
+    h = base64.b64encode(hashlib.sha256(j.replace('\r\n', '\n').encode()).digest()).decode()
+    return f"default-src 'none'; script-src 'sha256-{h}'; style-src 'unsafe-inline'; img-src 'self' blob: data:; media-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+
 class Web(http.server.BaseHTTPRequestHandler):
-    protocol_version = 'HTTP/1.1'; server_version = 'PICKT'; sys_version = ''
+    protocol_version = 'HTTP/1.1'; server_version = 'PICKT'; sys_version = ''; timeout = 30
+    def host(self, only=False):
+        # 다른 웹사이트가 주소를 이 컴퓨터로 바꿔치기해서 들어오는 것 막기: 숫자 주소로 직접 연 경우만 허용
+        h = self.headers.get_all('Host') or []
+        return len(h) == 1 and bool(re.fullmatch(r'(127\.0\.0\.1|localhost' + ('' if only else r'|\d{1,3}(?:\.\d{1,3}){3}') + r'):' + str(PORT), h[0]))
     def log_message(self, *a): pass
     def out(self, code, body, typ='application/json; charset=utf-8', head=()):
         if isinstance(body, (dict, list)): body = json.dumps(body, ensure_ascii=False).encode()
         elif isinstance(body, str): body = body.encode()
         self.send_response(code); self.send_header('Content-Type', typ); self.send_header('Content-Length', str(len(body)))
-        self.send_header('X-Content-Type-Options', 'nosniff'); self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('X-Content-Type-Options', 'nosniff'); self.send_header('Referrer-Policy', 'no-referrer'); self.send_header('X-Frame-Options', 'DENY'); self.send_header('Cross-Origin-Resource-Policy', 'same-origin')
         for a, b in head: self.send_header(a, b)
         self.end_headers()
         if self.command != 'HEAD': self.wfile.write(body)
@@ -221,15 +240,16 @@ class Web(http.server.BaseHTTPRequestHandler):
         except Exception as e: self.out(500, {'e': str(e)})
     def get(self):
         u = urllib.parse.urlsplit(self.path); q = urllib.parse.parse_qs(u.query); p = u.path
+        if not self.host(): return self.out(403, '')
         if p == '/icon.png': return self.file(os.path.join(HERE, 'icon.png'))
         if p == '/pc':
-            if self.client_address[0] not in ('127.0.0.1', '::1'): return self.out(403, '')
+            if self.client_address[0] not in ('127.0.0.1', '::1') or not self.host(True): return self.out(403, '')
             s = open(os.path.join(HERE, 'pc.html'), encoding='utf-8').read().replace('{{URL}}', address())
             return self.out(200, s, 'text/html; charset=utf-8')
         if not self.ok(q): return self.out(403, '<meta charset=utf-8><meta name=viewport content="width=device-width"><body style="background:#000;color:#fff;font:17px sans-serif;padding:40px 24px">PC 화면의 QR 코드를 다시 찍기', 'text/html; charset=utf-8')
         if p == '/':
             s = open(os.path.join(HERE, 'phone.html'), encoding='utf-8').read()
-            return self.out(200, s, 'text/html; charset=utf-8', [('Set-Cookie', f'pk={KEY}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict'), ('Cache-Control', 'no-store')])
+            return self.out(200, s, 'text/html; charset=utf-8', [('Content-Security-Policy', CSP(s)), ('Set-Cookie', f'pk={KEY}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Strict'), ('Cache-Control', 'no-store')])
         if p == '/m.json': return self.out(200, {'name': 'PICKT', 'short_name': 'PICKT', 'display': 'standalone', 'background_color': '#000000', 'theme_color': '#000000', 'start_url': '/?key=' + KEY, 'icons': [{'src': '/icon.png', 'sizes': '512x512', 'type': 'image/png'}]})
         if p == '/a': 
             rec = jload(os.path.join(ROOT, '_기록.json'), {}); n = rec.get('n') or {}
@@ -260,7 +280,7 @@ class Web(http.server.BaseHTTPRequestHandler):
         # 휴대폰에서 보낸 파일 하나 받기. 다 받은 파일만 이름을 바꿔 놓음
         def no(c, e):
             self.close_connection = True; self.out(c, {'e': e}, head=[('Connection', 'close')])
-        if not self.ok(q): return no(403, '')
+        if not self.host() or not self.ok(q): return no(403, '')
         al = q.get('a', [''])[0]; raw = q.get('n', [''])[0]; name = safe(raw)
         if al not in albums(): return no(404, '앨범 없음')
         if n <= 0 or not UPX.search(name): return no(415, '보낼 수 없는 파일')
@@ -289,9 +309,9 @@ class Web(http.server.BaseHTTPRequestHandler):
         try:
             u = urllib.parse.urlsplit(self.path); q = urllib.parse.parse_qs(u.query); n = int(self.headers.get('Content-Length', 0))
             if u.path == '/s': return self.take(q, n)
-            if n > 400000: return self.out(413, {})
+            if not self.host() or not self.ok(q) or n < 0 or n > 400000:
+                self.close_connection = True; return self.out(413 if n > 400000 else 403, {}, head=[('Connection', 'close')])
             b = self.rfile.read(n)
-            if not self.ok(q): return self.out(403, {})
             al = q.get('a', [''])[0]
             if u.path == '/sq' and al in albums():
                 h = sent(al); return self.out(200, [x for x in json.loads(b) if isinstance(x, str) and x in h])
@@ -314,7 +334,7 @@ def live():
     # PICKT 창에 QR 코드를 보여 주도록 주소를 적어 둠
     while True:
         try:
-            a = [myip()]
+            rekey(); a = [myip()]
             for x in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
                 if x[4][0] not in a and not x[4][0].startswith(('127.', '169.254.')): a.append(x[4][0])
             jsave(LIVE, {'u': [f'http://{i}:{PORT}/?key={KEY}' for i in a]})
@@ -322,7 +342,21 @@ def live():
         time.sleep(5)
 
 class Srv(http.server.ThreadingHTTPServer):
-    daemon_threads = True; allow_reuse_address = os.name != 'nt'
+    daemon_threads = True; allow_reuse_address = os.name != 'nt'; cnt = {}
+    # 한 기기에서 40개, 전부 160개까지만 동시에 연결
+    def process_request(self, r, a):
+        with LOCK:
+            if self.cnt.get(a[0], 0) >= 40 or sum(self.cnt.values()) >= 160: full = True
+            else: full = False; self.cnt[a[0]] = self.cnt.get(a[0], 0) + 1
+        if full: return self.shutdown_request(r)
+        super().process_request(r, a)
+    def process_request_thread(self, r, a):
+        try: super().process_request_thread(r, a)
+        finally:
+            with LOCK:
+                self.cnt[a[0]] -= 1
+                if not self.cnt[a[0]]: del self.cnt[a[0]]
+    def handle_error(self, r, a): pass
 
 def main():
     global PORT
